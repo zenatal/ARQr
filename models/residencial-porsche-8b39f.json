@@ -1,15 +1,15 @@
 {
   "nome": "OLIMPO - UBERL\u00C2NDIA",
   "arquivo": "residencial-porsche-8b39f.glb",
-  "versao": "20261214164631",
-  "gerado": "2026-12-14T16:46:31",
+  "versao": "20261214170302",
+  "gerado": "2026-12-14T17:03:02",
   "triangulos": 98255,
   "elementos": 824,
   "folhas": {
     "05-05-1": {
-      "dx": -20.076,
-      "dy": 11.964,
-      "escala": 16.231,
+      "dx": -7.172,
+      "dy": -4.65,
+      "escala": 6.768,
       "folha": "05-05 (1) - FACHADAS"
     }
   }
