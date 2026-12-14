@@ -1,5 +1,7 @@
 // ARQr — visualizador de maquetes em realidade aumentada
-// Modo RA: rastreia o selo ARQr impresso (MindAR) e apoia o edifício sobre ele.
+// Modo RA: o 8th Wall Engine (com SLAM) encontra o selo ARQr impresso, ancora a maquete
+//          no ambiente e a mantém travada no lugar, mesmo sem ver mais o selo.
+// Modo RA simples (reserva): MindAR, a maquete acompanha o selo enquanto ele estiver visível.
 // Modo 3D: visualização orbital comum, sem câmera (computador ou celular).
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -9,7 +11,8 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 const $ = (s) => document.querySelector(s);
 const params = new URLSearchParams(location.search);
 const id = (params.get('p') || 'demo').replace(/[^a-zA-Z0-9_-]/g, '');
-const modo = params.get('modo') === '3d' ? '3d' : 'ra';
+const modo = ['3d', 'ra-simples'].includes(params.get('modo')) ? params.get('modo') : 'ra';
+const folha = (params.get('f') || '').replace(/[^a-zA-Z0-9_.-]/g, '');
 
 const TAMANHO_PADRAO = 2.5;    // maior dimensão em planta = 2,5 larguras do selo
 const COR_CORTE = 0x2f2f2f;    // cor do "poché" nas faces cortadas
@@ -20,9 +23,9 @@ function irPara(novoModo) {
   u.searchParams.set('modo', novoModo);
   location.href = u.toString();
 }
-$('#btnRA').classList.toggle('ativo', modo === 'ra');
+$('#btnRA').classList.toggle('ativo', modo !== '3d');
 $('#btn3D').classList.toggle('ativo', modo === '3d');
-$('#btnRA').onclick = () => modo !== 'ra' && irPara('ra');
+$('#btnRA').onclick = () => modo === '3d' && irPara('ra');
 $('#btn3D').onclick = () => modo !== '3d' && irPara('3d');
 $('#btnCortes').onclick = () => {
   const p = $('#painelCortes');
@@ -30,6 +33,7 @@ $('#btnCortes').onclick = () => {
   $('#btnCortes').classList.toggle('ativo', !p.hidden);
 };
 function mensagem(txt) { $('#msgCarregando').textContent = txt; }
+function situacao(txt) { const el = $('#dica'); el.textContent = txt; el.classList.toggle('oculta', !txt); }
 function falha(txt) {
   $('#carregando').classList.remove('oculto');
   document.querySelector('.spinner').style.display = 'none';
@@ -72,7 +76,10 @@ const centro = caixa.getCenter(new THREE.Vector3());
 raiz.position.set(-centro.x, -caixa.min.y, -centro.z);
 modelo.add(raiz);
 const tam = caixa.getSize(new THREE.Vector3());
-const escala = (meta.escala || TAMANHO_PADRAO) / Math.max(tam.x, tam.z, 1e-6);
+// posição e tamanho na prancha (calculados pelo plugin a partir de onde o selo está na folha)
+const naFolha = (folha && meta.folhas && meta.folhas[folha]) || null;
+const tamanhoAlvo = (naFolha && naFolha.escala) || meta.escala || TAMANHO_PADRAO;
+const escala = tamanhoAlvo / Math.max(tam.x, tam.z, 1e-6);
 modelo.scale.setScalar(escala);
 // limites locais do modelo (já centrado)
 const lim = {
@@ -136,6 +143,8 @@ document.querySelectorAll('.corte').forEach((el) => {
   };
   el.querySelector('.inverter').onclick = () => { c.inv = !c.inv; };
 });
+
+window.__arqr = { cortes, reorganizarPlanos, ctrl };
 
 function resetar() {
   ctrl.position.set(0, 0, 0);
@@ -215,8 +224,153 @@ function ativarGestos() {
   }, { passive: false });
 }
 
-// ---------- modo RA ----------
-async function iniciarRA() {
+// ---------- âncora (comum aos dois modos de RA) ----------
+// Unidade dentro da âncora = largura do marcador.
+// Nos dois motores o papel é o plano XY (X para a direita, Y para o alto da folha) e Z sai do papel.
+// ancora → naPrancha (desloca do selo até o centro da folha) → base (deita o "chão" no papel) → ctrl → modelo
+function montarAncora() {
+  const ancora = new THREE.Group();
+  const naPrancha = new THREE.Group();
+  const dx = (naFolha && naFolha.dx) || 0, dy = (naFolha && naFolha.dy) || 0;
+  naPrancha.position.set(dx, dy, 0);
+  const base = new THREE.Group();
+  base.rotation.x = Math.PI / 2;
+  base.add(ctrl);
+  luzes(base);
+  naPrancha.add(base);
+  ancora.add(naPrancha);
+  return ancora;
+}
+
+function carregarScript(src, attrs = {}) {
+  return new Promise((ok, erro) => {
+    const s = document.createElement('script');
+    s.src = src; s.async = true; s.crossOrigin = 'anonymous';
+    for (const [k, v] of Object.entries(attrs)) s.setAttribute(k, v);
+    s.onload = ok; s.onerror = () => erro(new Error('Falha ao carregar ' + src));
+    document.head.appendChild(s);
+  });
+}
+
+// ---------- modo RA (8th Wall: selo + SLAM, maquete travada no ambiente) ----------
+async function iniciar8W() {
+  window.THREE = THREE;   // o módulo three.js do 8th Wall usa o THREE global
+  mensagem('Carregando realidade aumentada…');
+  await carregarScript('https://cdn.jsdelivr.net/npm/@8thwall/engine-binary@1/dist/xr.js', { 'data-preload-chunks': 'slam' });
+  const XR8 = window.XR8 || await new Promise((ok) => window.addEventListener('xrloaded', () => ok(window.XR8), { once: true }));
+  const alvo = await fetch('image-targets/arqr.json').then((r) => r.json());
+
+  const ancora = montarAncora();
+  ancora.visible = false;
+  window.__arqr.ancora = ancora;
+  let travado = false, leituras = 0, encontrado = false;
+  const _p = new THREE.Vector3(), _q = new THREE.Quaternion();
+
+  function atualizarBotao() {
+    $('#btnFixar').textContent = travado ? '🔒 Travado' : '📌 Travar';
+    $('#btnFixar').classList.toggle('ativo', travado);
+  }
+  function travar(sim) {
+    travado = sim;
+    atualizarBotao();
+    if (travado) situacao('');
+    else situacao(encontrado ? 'Seguindo o selo…' : 'Aponte a câmera para o selo ARQr impresso');
+    if (travado) {
+      const el = $('#aviso');
+      el.textContent = 'Maquete travada: pode andar em volta dela';
+      el.classList.add('mostrar');
+      setTimeout(() => el.classList.remove('mostrar'), 2500);
+    }
+  }
+  $('#btnFixar').onclick = () => travar(!travado);
+  $('#btnReset').onclick = () => { resetar(); travar(false); leituras = 0; };
+  atualizarBotao();
+
+  const aoVerSelo = ({ detail }) => {
+    if (detail.name !== alvo.name || travado) return;
+    encontrado = true;
+    const larguraSelo = detail.scale * (detail.scaledWidth || alvo.properties.width / alvo.properties.height);
+    _p.set(detail.position.x, detail.position.y, detail.position.z);
+    _q.set(detail.rotation.x, detail.rotation.y, detail.rotation.z, detail.rotation.w);
+    if (!ancora.visible) {
+      ancora.position.copy(_p); ancora.quaternion.copy(_q); ancora.scale.setScalar(larguraSelo);
+      ancora.visible = true;
+      situacao('Selo encontrado. Segure firme um instante…');
+    } else {
+      // suaviza a tremedeira enquanto segue o selo
+      ancora.position.lerp(_p, 0.35);
+      ancora.quaternion.slerp(_q, 0.35);
+      ancora.scale.setScalar(THREE.MathUtils.lerp(ancora.scale.x, larguraSelo, 0.35));
+    }
+    if (++leituras === 40) travar(true);   // ~1 s estável: trava sozinho
+  };
+
+  // iPhone: sensores de movimento (necessários para travar a maquete) só liberam após um toque
+  $('#carregando').classList.add('oculto');
+  await new Promise((ok) => {
+    const b = $('#iniciar');
+    b.hidden = false;
+    b.onclick = async () => {
+      b.hidden = true;
+      for (const Ev of [window.DeviceMotionEvent, window.DeviceOrientationEvent]) {
+        try { if (Ev && typeof Ev.requestPermission === 'function') await Ev.requestPermission(); } catch { }
+      }
+      ok();
+    };
+  });
+  $('#carregando').classList.remove('oculto');
+  mensagem('Abrindo a câmera…');
+
+  const canvas = document.createElement('canvas');
+  canvas.id = 'camerafeed';
+  $('#stage').appendChild(canvas);
+  const ajustarTela = () => {
+    const dpr = Math.min(devicePixelRatio || 1, 2);
+    canvas.width = Math.round(innerWidth * dpr);
+    canvas.height = Math.round(innerHeight * dpr);
+  };
+  ajustarTela();
+  addEventListener('resize', ajustarTela);
+
+  await new Promise((ok, erro) => {
+    XR8.XrController.configure({ imageTargetData: [alvo], disableWorldTracking: false, scale: 'responsive' });
+    XR8.addCameraPipelineModules([
+      XR8.GlTextureRenderer.pipelineModule(),
+      XR8.Threejs.pipelineModule(),
+      XR8.XrController.pipelineModule(),
+      {
+        name: 'arqr',
+        onStart: () => {
+          const { scene, camera, renderer } = XR8.Threejs.xrScene();
+          renderer.localClippingEnabled = true;
+          scene.add(ancora);
+          camera.position.set(0, 1.5, 0);
+          XR8.XrController.updateCameraProjectionMatrix({ origin: camera.position, facing: camera.quaternion });
+          $('#carregando').classList.add('oculto');
+          situacao('Aponte a câmera para o selo ARQr impresso');
+          ok();
+        },
+        onUpdate: () => atualizarPlanos(),
+        onCameraStatusChange: ({ status }) => {
+          if (status === 'requesting') mensagem('Permita o uso da câmera…');
+          if (status === 'failed') erro(new Error('câmera'));
+        },
+        onException: (e) => erro(e),
+        listeners: [
+          { event: 'reality.imagefound', process: aoVerSelo },
+          { event: 'reality.imageupdated', process: aoVerSelo },
+          { event: 'reality.imagelost', process: () => { if (!travado) situacao('Selo fora de vista: a maquete continua no lugar'); } },
+        ],
+      },
+    ]);
+    XR8.run({ canvas, allowedDevices: XR8.XrConfig.device().MOBILE_AND_HEADSETS });
+  });
+  ativarGestos();
+  $('#creditos').hidden = false;
+}
+
+// ---------- modo RA simples (MindAR): reserva para computador/webcam ----------
+async function iniciarMindAR() {
   const { MindARThree } = await import('mindar-image-three');
   const mindar = new MindARThree({
     container: $('#stage'),
@@ -226,28 +380,27 @@ async function iniciarRA() {
   });
   const { renderer, scene, camera } = mindar;
   renderer.localClippingEnabled = true;
-  const ancora = mindar.addAnchor(0);
-  const base = new THREE.Group();
-  base.rotation.x = Math.PI / 2;     // o "chão" do modelo passa a ser o papel
-  base.add(ctrl);
-  luzes(base);
-  ancora.group.add(base);
+
+  const marcador = mindar.addAnchor(0);
+  const ancora = montarAncora();
+  // MindAR mede tudo pela largura do marcador e centraliza no meio dele
+  marcador.group.add(ancora);
 
   let visto = false, fixar = true;
-  ancora.onTargetFound = () => { visto = true; $('#dica').classList.add('oculta'); };
-  ancora.onTargetLost = () => { if (!fixar) $('#dica').classList.remove('oculta'); };
-  $('#btnFixar').onclick = () => {
-    fixar = !fixar;
-    $('#btnFixar').classList.toggle('ativo', fixar);
-  };
+  $('#btnFixar').textContent = '📌 Fixar';
+  $('#btnFixar').classList.add('ativo');
+  marcador.onTargetFound = () => { visto = true; situacao(''); };
+  marcador.onTargetLost = () => { if (!fixar) situacao('Aponte a câmera para o selo ARQr impresso'); };
+  $('#btnFixar').onclick = () => { fixar = !fixar; $('#btnFixar').classList.toggle('ativo', fixar); };
   $('#btnReset').onclick = resetar;
   ativarGestos();
 
   mensagem('Abrindo a câmera…');
   await mindar.start();
   $('#carregando').classList.add('oculto');
+  situacao('Aponte a câmera para o selo ARQr impresso');
   renderer.setAnimationLoop(() => {
-    if (fixar && visto) ancora.group.visible = true;
+    if (fixar && visto) marcador.group.visible = true;
     atualizarPlanos();
     renderer.render(scene, camera);
   });
@@ -300,16 +453,26 @@ function iniciar3D() {
     atualizarPlanos();
     renderer.render(cena, camera);
   });
-  window.__arqr = { renderer, cena, camera, cortes, reorganizarPlanos };
+  Object.assign(window.__arqr, { renderer, cena, camera });
 }
 
-if (modo === 'ra') {
+const ehCelular = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+  (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+if (modo === '3d') {
+  iniciar3D();
+} else if (modo === 'ra' && ehCelular) {
   try {
-    await iniciarRA();
+    await iniciar8W();
+  } catch (err) {
+    console.warn('8th Wall indisponível, usando o modo simples:', err);
+    irPara('ra-simples');
+  }
+} else {
+  try {
+    await iniciarMindAR();
   } catch (err) {
     console.error(err);
     falha('Não consegui abrir a câmera. Libere o acesso à câmera no navegador ou toque em "3D" para ver a maquete sem realidade aumentada.');
   }
-} else {
-  iniciar3D();
 }
