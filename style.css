@@ -1,0 +1,48 @@
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #111; color: #fff;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-user-select: none; user-select: none; }
+#stage { position: fixed; inset: 0; }
+#stage video { object-fit: cover; }
+#gestos { position: fixed; inset: 0; touch-action: none; z-index: 5; }
+
+#topo { position: fixed; top: 0; left: 0; right: 0; z-index: 30; display: flex; align-items: center; gap: 10px;
+  padding: 10px 12px; padding-top: max(10px, env(safe-area-inset-top));
+  background: linear-gradient(#000c, #0000); }
+.marca { font-weight: 800; letter-spacing: .5px; background: #fff; color: #000; padding: 3px 8px; border-radius: 6px; }
+#nome { flex: 1; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.modos { display: flex; background: #ffffff22; border-radius: 8px; overflow: hidden; }
+.modo { background: none; border: 0; color: #fff; padding: 7px 12px; font-weight: 600; cursor: pointer; }
+.modo.ativo { background: #fff; color: #000; }
+
+#dica { position: fixed; left: 50%; top: 45%; transform: translate(-50%, -50%); z-index: 6; pointer-events: none;
+  background: #000a; padding: 10px 16px; border-radius: 10px; font-size: 15px; text-align: center; transition: opacity .3s; }
+#dica.oculta { opacity: 0; }
+
+#barra { position: fixed; bottom: 0; left: 0; right: 0; z-index: 10; display: flex; justify-content: center; gap: 8px;
+  padding: 12px; padding-bottom: max(12px, env(safe-area-inset-bottom)); background: linear-gradient(#0000, #000c); }
+#barra button, .inverter { background: #ffffffdd; color: #000; border: 0; border-radius: 22px; padding: 10px 16px;
+  font-size: 15px; font-weight: 600; cursor: pointer; }
+#barra button.ativo { background: #ffd54a; }
+
+#painelCortes { position: fixed; left: 10px; right: 10px; bottom: 76px; z-index: 11; margin: 0 auto; max-width: 460px;
+  background: #000d; border-radius: 14px; padding: 10px 12px; display: grid; gap: 10px; }
+#painelCortes[hidden] { display: none; }
+.corte { display: grid; grid-template-columns: 1fr auto; grid-template-areas: "rot inv" "sl inv"; gap: 4px 10px; align-items: center; }
+.corte label { grid-area: rot; font-size: 14px; }
+.corte input[type=range] { grid-area: sl; width: 100%; }
+.corte .inverter { grid-area: inv; padding: 8px 12px; }
+.corte:not(.on) input[type=range], .corte:not(.on) .inverter { opacity: .35; }
+
+#carregando { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; align-items: center;
+  justify-content: center; background: #111; }
+#carregando.oculto { display: none; }
+.spinner { width: 42px; height: 42px; border: 4px solid #fff3; border-top-color: #fff; border-radius: 50%;
+  animation: gira 1s linear infinite; }
+@keyframes gira { to { transform: rotate(360deg); } }
+
+/* esconde a interface padrão do MindAR (usamos a nossa) */
+.mindar-ui-overlay { display: none !important; }
+
+@media (min-width: 760px) {
+  #painelCortes { left: auto; right: 14px; bottom: 80px; width: 340px; }
+}
