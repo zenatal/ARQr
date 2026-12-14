@@ -1,0 +1,23 @@
+{
+  "type": "PLANAR",
+  "properties": {
+    "top": 0,
+    "left": 0,
+    "width": 768,
+    "height": 1024,
+    "isRotated": false,
+    "originalWidth": 768,
+    "originalHeight": 1024
+  },
+  "imagePath": "image-targets/arqr_luminance.png",
+  "metadata": null,
+  "name": "arqr",
+  "resources": {
+    "originalImage": "arqr_original.png",
+    "croppedImage": "arqr_cropped.png",
+    "thumbnailImage": "arqr_thumbnail.png",
+    "luminanceImage": "arqr_luminance.png"
+  },
+  "created": 1797274837951,
+  "updated": 1797274837951
+}
