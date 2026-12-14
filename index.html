@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>ARQr · Maquete em realidade aumentada</title>
+<link rel="stylesheet" href="style.css">
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
+    "mindar-image-three": "https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-three.prod.js"
+  }
+}
+</script>
+</head>
+<body>
+  <div id="stage"></div>
+  <div id="gestos"></div>
+
+  <header id="topo">
+    <div class="marca">ARQr</div>
+    <div id="nome">Carregando…</div>
+    <div class="modos">
+      <button id="btnRA" class="modo">RA</button>
+      <button id="btn3D" class="modo">3D</button>
+    </div>
+  </header>
+
+  <div id="dica">Aponte a câmera para o selo ARQr impresso</div>
+
+  <nav id="barra">
+    <button id="btnCortes">✂ Cortes</button>
+    <button id="btnReset">⟲ Resetar</button>
+    <button id="btnFixar" class="ativo" title="Mantém a maquete visível quando o selo sai do enquadramento">📌 Fixar</button>
+  </nav>
+
+  <section id="painelCortes" hidden>
+    <div class="corte" data-eixo="y">
+      <label><input type="checkbox"> Planta (altura)</label>
+      <input type="range" min="0" max="1000" value="1000">
+      <button class="inverter" title="Inverter lado">⇅</button>
+    </div>
+    <div class="corte" data-eixo="x">
+      <label><input type="checkbox"> Corte longitudinal</label>
+      <input type="range" min="0" max="1000" value="500">
+      <button class="inverter" title="Inverter lado">⇄</button>
+    </div>
+    <div class="corte" data-eixo="z">
+      <label><input type="checkbox"> Corte transversal</label>
+      <input type="range" min="0" max="1000" value="500">
+      <button class="inverter" title="Inverter lado">⇄</button>
+    </div>
+  </section>
+
+  <div id="carregando"><div class="spinner"></div><p id="msgCarregando">Carregando maquete…</p></div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
