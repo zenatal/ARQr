@@ -242,6 +242,21 @@ function montarAncora() {
   return ancora;
 }
 
+// Celulares com várias lentes (ex.: Samsung Ultra) às vezes abrem a câmera no navegador sem foco
+// automático contínuo: liga o foco contínuo (e exposição/balanço automáticos) quando o aparelho permite.
+async function melhorarCamera(stream) {
+  try {
+    const trilha = stream && stream.getVideoTracks && stream.getVideoTracks()[0];
+    if (!trilha || !trilha.getCapabilities) return;
+    const cap = trilha.getCapabilities();
+    const avancado = {};
+    if (cap.focusMode && cap.focusMode.includes('continuous')) avancado.focusMode = 'continuous';
+    if (cap.exposureMode && cap.exposureMode.includes('continuous')) avancado.exposureMode = 'continuous';
+    if (cap.whiteBalanceMode && cap.whiteBalanceMode.includes('continuous')) avancado.whiteBalanceMode = 'continuous';
+    if (Object.keys(avancado).length) await trilha.applyConstraints({ advanced: [avancado] });
+  } catch (e) { console.warn('Não foi possível ajustar o foco da câmera', e); }
+}
+
 function carregarScript(src, attrs = {}) {
   return new Promise((ok, erro) => {
     const s = document.createElement('script');
@@ -351,8 +366,9 @@ async function iniciar8W() {
           ok();
         },
         onUpdate: () => atualizarPlanos(),
-        onCameraStatusChange: ({ status }) => {
+        onCameraStatusChange: ({ status, stream }) => {
           if (status === 'requesting') mensagem('Permita o uso da câmera…');
+          if (status === 'hasStream') melhorarCamera(stream);
           if (status === 'failed') erro(new Error('câmera'));
         },
         onException: (e) => erro(e),
@@ -372,6 +388,15 @@ async function iniciar8W() {
 // ---------- modo RA simples (MindAR): reserva para computador/webcam ----------
 async function iniciarMindAR() {
   const { MindARThree } = await import('mindar-image-three');
+  // o MindAR abre a câmera sem pedir resolução (o celular entrega 640×480): pede HD e foco contínuo
+  const gum = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+  navigator.mediaDevices.getUserMedia = async (c) => {
+    if (c && c.video && typeof c.video === 'object' && !c.video.width)
+      c = { ...c, video: { ...c.video, width: { ideal: 1280 }, height: { ideal: 720 } } };
+    const stream = await gum(c);
+    await melhorarCamera(stream);
+    return stream;
+  };
   const mindar = new MindARThree({
     container: $('#stage'),
     imageTargetSrc: 'targets/arqr.mind',
