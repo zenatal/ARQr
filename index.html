@@ -28,12 +28,16 @@
     </div>
   </header>
 
-  <div id="dica">Aponte a câmera para o selo ARQr impresso</div>
+  <div id="dica" class="oculta"></div>
+  <div id="aviso"></div>
+  <p id="creditos" hidden>Realidade aumentada: XR Engine © 2026 Niantic Spatial, Inc., usado sob o
+    <a href="https://github.com/8thwall/engine/blob/main/LICENSE" target="_blank" rel="noopener">XR Engine License Agreement</a>,
+    fornecido sem garantias.</p>
 
   <nav id="barra">
     <button id="btnCortes">✂ Cortes</button>
     <button id="btnReset">⟲ Resetar</button>
-    <button id="btnFixar" class="ativo" title="Mantém a maquete visível quando o selo sai do enquadramento">📌 Fixar</button>
+    <button id="btnFixar" title="Trava a maquete no lugar para andar em volta dela">📌 Travar</button>
   </nav>
 
   <section id="painelCortes" hidden>
@@ -54,6 +58,7 @@
     </div>
   </section>
 
+  <button id="iniciar" hidden>📷 Toque para abrir a câmera</button>
   <div id="carregando"><div class="spinner"></div><p id="msgCarregando">Carregando maquete…</p></div>
 
   <script type="module" src="app.js"></script>
