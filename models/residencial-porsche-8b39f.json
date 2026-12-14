@@ -5,5 +5,12 @@
   "gerado": "2026-12-14T16:46:31",
   "triangulos": 98255,
   "elementos": 824,
-  "folhas": {}
+  "folhas": {
+    "05-05-1": {
+      "dx": -20.076,
+      "dy": 11.964,
+      "escala": 16.231,
+      "folha": "05-05 (1) - FACHADAS"
+    }
+  }
 }
