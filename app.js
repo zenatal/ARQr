@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { carregarArq } from './arq.js';
 
 const $ = (s) => document.querySelector(s);
 const params = new URLSearchParams(location.search);
@@ -49,16 +50,24 @@ try {
 $('#nome').textContent = meta.nome;
 document.title = `${meta.nome} · ARQr`;
 
-const loader = new GLTFLoader();
-const draco = new DRACOLoader();
-draco.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/draco/gltf/');
-loader.setDRACOLoader(draco);
-
-let gltf;
+let raiz;
 try {
-  gltf = await loader.loadAsync(`models/${meta.arquivo}?v=${encodeURIComponent(meta.versao || '')}`, (e) => {
-    if (e.total) mensagem(`Carregando maquete… ${Math.round((e.loaded / e.total) * 100)}%`);
-  });
+  const v = encodeURIComponent(meta.versao || '');
+  if (meta.partes) {
+    // formato compacto (versão 0.3 em diante)
+    const mb = (n) => (n / 1048576).toFixed(1).replace('.', ',');
+    raiz = await carregarArq(meta.partes.map((p) => `models/${p}?v=${v}`), meta.bytes, (n, total) =>
+      mensagem(n < total ? `Carregando maquete… ${mb(n)} de ${mb(total)} MB` : 'Montando a maquete…'));
+  } else {
+    // maquetes publicadas por versões anteriores (.glb)
+    const loader = new GLTFLoader();
+    const draco = new DRACOLoader();
+    draco.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/draco/gltf/');
+    loader.setDRACOLoader(draco);
+    raiz = (await loader.loadAsync(`models/${meta.arquivo}?v=${v}`, (e) => {
+      if (e.total) mensagem(`Carregando maquete… ${Math.round((e.loaded / e.total) * 100)}%`);
+    })).scene;
+  }
 } catch (err) {
   falha(`Não encontrei a maquete "${id}". Confira o QR code ou publique o modelo de novo pelo ARQr no Revit.`);
   throw err;
@@ -70,7 +79,7 @@ const modelo = new THREE.Group();
 const ctrl = new THREE.Group();
 ctrl.add(modelo);
 
-const raiz = gltf.scene;
+raiz.updateMatrixWorld(true);
 const caixa = new THREE.Box3().setFromObject(raiz);
 const centro = caixa.getCenter(new THREE.Vector3());
 raiz.position.set(-centro.x, -caixa.min.y, -centro.z);
@@ -92,7 +101,7 @@ const planosAtivos = [];
 const materiais = new Set();
 const matCorte = new THREE.MeshBasicMaterial({ color: COR_CORTE, side: THREE.BackSide, clippingPlanes: planosAtivos });
 materiais.add(matCorte);
-const malhas = [];
+const malhas = [], tampas = [];
 raiz.traverse((o) => { if (o.isMesh) malhas.push(o); });
 for (const m of malhas) {
   const mats = Array.isArray(m.material) ? m.material : [m.material];
@@ -104,8 +113,11 @@ for (const m of malhas) {
   }
   // "tampa" do corte: faces internas pintadas em cor sólida aparecem só onde o sólido foi cortado
   if (opaco) {
-    const tampa = new THREE.Mesh(m.geometry, matCorte);
+    const tampa = m.isInstancedMesh ? new THREE.InstancedMesh(m.geometry, matCorte, m.count) : new THREE.Mesh(m.geometry, matCorte);
+    if (m.isInstancedMesh) tampa.instanceMatrix = m.instanceMatrix;
     tampa.renderOrder = -1;
+    tampa.visible = false;      // só desenha a tampa com algum corte ligado: metade do trabalho para o celular
+    tampas.push(tampa);
     m.add(tampa);
   }
 }
@@ -118,6 +130,7 @@ const cortes = {
 function reorganizarPlanos() {
   planosAtivos.length = 0;
   for (const c of Object.values(cortes)) if (c.on) planosAtivos.push(c.plano);
+  for (const t of tampas) t.visible = planosAtivos.length > 0;
   for (const mat of materiais) mat.needsUpdate = true;
 }
 const _n = new THREE.Vector3(), _p = new THREE.Vector3();
