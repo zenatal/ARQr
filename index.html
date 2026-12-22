@@ -3,8 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>ARQr · Maquete em realidade aumentada</title>
-<link rel="stylesheet" href="style.css">
+<title>ARQr · Maquete 3D e realidade aumentada</title>
+<meta name="author" content="ZEN softwares">
+<meta name="copyright" content="© 2026 ZEN softwares">
+<link rel="stylesheet" href="style.css?v=0.4.0">
 <script type="importmap">
 {
   "imports": {
@@ -23,8 +25,8 @@
     <div class="marca">ARQr</div>
     <div id="nome">Carregando…</div>
     <div class="modos">
-      <button id="btnRA" class="modo">RA</button>
-      <button id="btn3D" class="modo">3D</button>
+      <button id="btn3D" class="modo" title="Ver a maquete em 3D na tela">3D</button>
+      <button id="btnRA" class="modo" title="Ver a maquete na mesa, em realidade aumentada (usa a câmera)">RA</button>
     </div>
   </header>
 
@@ -38,6 +40,7 @@
     <button id="btnCortes">✂ Cortes</button>
     <button id="btnReset">⟲ Resetar</button>
     <button id="btnFixar" title="Trava a maquete no lugar para andar em volta dela">📌 Travar</button>
+    <div id="cr"><span>© 2026</span><img src="zen-softwares.svg" alt="ZEN softwares" width="76" height="18"></div>
   </nav>
 
   <section id="painelCortes" hidden>
@@ -59,8 +62,12 @@
   </section>
 
   <button id="iniciar" hidden>📷 Toque para abrir a câmera</button>
-  <div id="carregando"><div class="spinner"></div><p id="msgCarregando">Carregando maquete…</p></div>
+  <div id="carregando">
+    <div class="abertura">ARQr</div>
+    <div class="spinner"></div><p id="msgCarregando">Carregando maquete…</p>
+    <div class="assinatura"><img src="zen-softwares.svg" alt="ZEN softwares" width="169" height="40"><span>© 2026 ZEN softwares</span></div>
+  </div>
 
-  <script type="module" src="app.js"></script>
+  <script type="module" src="app.js?v=0.4.0"></script>
 </body>
 </html>
