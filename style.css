@@ -19,13 +19,13 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #111; color:
   max-width: 90vw; transition: opacity .3s; }
 #dica.oculta { opacity: 0; }
 
-#barra { position: fixed; bottom: 0; left: 0; right: 0; z-index: 10; display: flex; justify-content: center; gap: 8px;
+#barra { position: fixed; bottom: 0; left: 0; right: 0; z-index: 10; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px;
   padding: 12px; padding-bottom: max(12px, env(safe-area-inset-bottom)); background: linear-gradient(#0000, #000c); }
 #barra button, .inverter { background: #ffffffdd; color: #000; border: 0; border-radius: 22px; padding: 10px 16px;
   font-size: 15px; font-weight: 600; cursor: pointer; }
 #barra button.ativo { background: #ffd54a; }
 
-#painelCortes { position: fixed; left: 10px; right: 10px; bottom: 76px; z-index: 11; margin: 0 auto; max-width: 460px;
+#painelCortes { position: fixed; left: 10px; right: 10px; bottom: calc(102px + env(safe-area-inset-bottom)); z-index: 11; margin: 0 auto; max-width: 460px;
   background: #000d; border-radius: 14px; padding: 10px 12px; display: grid; gap: 10px; }
 #painelCortes[hidden] { display: none; }
 .corte { display: grid; grid-template-columns: 1fr auto; grid-template-areas: "rot inv" "sl inv"; gap: 4px 10px; align-items: center; }
@@ -37,6 +37,14 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #111; color:
 #carregando { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; align-items: center;
   justify-content: center; background: #111; }
 #carregando.oculto { display: none; }
+.abertura { font-size: 40px; font-weight: 800; letter-spacing: 1px; margin-bottom: 26px; }
+#msgCarregando { margin: 16px 20px 0; text-align: center; min-height: 1.4em; }
+/* marca ZEN softwares: na abertura e, sempre visível, embaixo dos botões (igual ao EZPLAN) */
+.assinatura { position: absolute; left: 0; right: 0; bottom: calc(34px + env(safe-area-inset-bottom)); display: grid;
+  justify-items: center; gap: 10px; font-size: 12px; color: #fffb; }
+#cr { flex-basis: 100%; display: flex; align-items: center; justify-content: center; gap: 7px; font-size: 11px; color: #fffc;
+  pointer-events: none; text-shadow: 0 0 3px #000; }
+#cr img, .assinatura img { display: block; }
 .spinner { width: 42px; height: 42px; border: 4px solid #fff3; border-top-color: #fff; border-radius: 50%;
   animation: gira 1s linear infinite; }
 @keyframes gira { to { transform: rotate(360deg); } }
@@ -45,14 +53,14 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #111; color:
 .mindar-ui-overlay { display: none !important; }
 
 @media (min-width: 760px) {
-  #painelCortes { left: auto; right: 14px; bottom: 80px; width: 340px; }
+  #painelCortes { left: auto; right: 14px; bottom: 106px; width: 340px; }
 }
 
 #aviso { position: fixed; left: 50%; top: 45%; transform: translate(-50%, -50%) scale(.95); z-index: 12; pointer-events: none;
   background: #ffd54a; color: #000; font-weight: 600; padding: 12px 18px; border-radius: 12px; opacity: 0;
   transition: opacity .25s, transform .25s; text-align: center; max-width: 85vw; }
 #aviso.mostrar { opacity: 1; transform: translate(-50%, -50%) scale(1); }
-#creditos { position: fixed; left: 0; right: 0; bottom: calc(62px + env(safe-area-inset-bottom)); z-index: 9; margin: 0;
+#creditos { position: fixed; left: 0; right: 0; bottom: calc(92px + env(safe-area-inset-bottom)); z-index: 9; margin: 0;
   text-align: center; font-size: 9px; color: #fffa; text-shadow: 0 0 3px #000; padding: 0 12px; }
 #creditos a { color: #fffa; }
 #camerafeed { position: fixed; inset: 0; width: 100vw; height: 100vh; }
