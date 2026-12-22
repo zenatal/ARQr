@@ -1,4 +1,5 @@
-// ARQr — visualizador de maquetes em realidade aumentada
+// ARQr — visualizador de maquetes em 3D e realidade aumentada · © 2026 ZEN softwares
+// Abre sempre no modo 3D; a RA só liga quando a pessoa toca no botão "RA".
 // Modo RA: o 8th Wall Engine (com SLAM) encontra o selo ARQr impresso, ancora a maquete
 //          no ambiente e a mantém travada no lugar, mesmo sem ver mais o selo.
 // Modo RA simples (reserva): MindAR, a maquete acompanha o selo enquanto ele estiver visível.
@@ -12,7 +13,7 @@ import { carregarArq } from './arq.js';
 const $ = (s) => document.querySelector(s);
 const params = new URLSearchParams(location.search);
 const id = (params.get('p') || 'demo').replace(/[^a-zA-Z0-9_-]/g, '');
-const modo = ['3d', 'ra-simples'].includes(params.get('modo')) ? params.get('modo') : 'ra';
+const modo = ['ra', 'ra-simples'].includes(params.get('modo')) ? params.get('modo') : '3d';
 const folha = (params.get('f') || '').replace(/[^a-zA-Z0-9_.-]/g, '');
 
 const TAMANHO_PADRAO = 2.5;    // maior dimensão em planta = 2,5 larguras do selo
@@ -86,8 +87,8 @@ raiz.position.set(-centro.x, -caixa.min.y, -centro.z);
 modelo.add(raiz);
 const tam = caixa.getSize(new THREE.Vector3());
 // posição e tamanho na prancha (calculados pelo plugin a partir de onde o selo está na folha)
-const naFolha = (folha && meta.folhas && meta.folhas[folha]) || null;
-const tamanhoAlvo = (naFolha && naFolha.escala) || meta.escala || TAMANHO_PADRAO;
+const naFolha = (modo !== '3d' && folha && meta.folhas && meta.folhas[folha]) || null;
+const tamanhoAlvo = modo === '3d' ? TAMANHO_PADRAO : (naFolha && naFolha.escala) || meta.escala || TAMANHO_PADRAO;
 const escala = tamanhoAlvo / Math.max(tam.x, tam.z, 1e-6);
 modelo.scale.setScalar(escala);
 // limites locais do modelo (já centrado)
@@ -468,24 +469,45 @@ function iniciar3D() {
 
   const altura = tam.y * escala;
   const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.01, 200);
-  camera.position.set(TAMANHO_PADRAO * 1.3, altura * 0.8 + TAMANHO_PADRAO * 0.7, TAMANHO_PADRAO * 1.6);
   const controles = new OrbitControls(camera, renderer.domElement);
-  controles.target.set(0, altura * 0.4, 0);
   controles.enableDamping = true;
-  controles.update();
-  const posInicial = camera.position.clone();
+  // enquadra a maquete inteira em qualquer tela (torre alta, celular em pé): afasta a câmera
+  // só o necessário para os 8 cantos do modelo caberem
+  let mexeu = false;
+  controles.addEventListener('start', () => { mexeu = true; });
+  function enquadrar() {
+    mexeu = false;
+    const alvo = new THREE.Vector3(0, altura / 2, 0);
+    const dir = new THREE.Vector3(1.3, 0.95, 1.6).normalize();          // do alvo para a câmera
+    const lado = new THREE.Vector3(0, 1, 0).cross(dir).normalize(), cima = dir.clone().cross(lado);
+    const tv = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * 0.78; // folga para o topo e a barra
+    const th = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect * 0.92;
+    let dist = 0.5;
+    const c = new THREE.Vector3();
+    for (let i = 0; i < 8; i++) {
+      c.set((i & 1 ? 0.5 : -0.5) * tam.x * escala, (i & 2 ? 0.5 : -0.5) * altura, (i & 4 ? 0.5 : -0.5) * tam.z * escala);
+      dist = Math.max(dist, c.dot(dir) + Math.abs(c.dot(lado)) / th, c.dot(dir) + Math.abs(c.dot(cima)) / tv);
+    }
+    camera.far = dist * 12; camera.updateProjectionMatrix();
+    controles.maxDistance = dist * 5;
+    controles.target.copy(alvo);
+    camera.position.copy(alvo).addScaledVector(dir, dist);
+    controles.update();
+  }
+  enquadrar();
   $('#btnReset').onclick = () => {
     resetar();
-    camera.position.copy(posInicial);
-    controles.target.set(0, altura * 0.4, 0);
+    enquadrar();
   };
 
   addEventListener('resize', () => {
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
     renderer.setSize(innerWidth, innerHeight);
+    if (!mexeu) enquadrar();
   });
-  $('#carregando').classList.add('oculto');
+  // a abertura com a marca fica na tela pelo menos 1,8 s, mesmo se a maquete carregar na hora
+  setTimeout(() => $('#carregando').classList.add('oculto'), Math.max(0, 1800 - performance.now()));
   renderer.setAnimationLoop(() => {
     controles.update();
     atualizarPlanos();
